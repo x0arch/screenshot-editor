@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Screenshot Editor
+Comment=Fast native screenshot annotation and redaction editor
+Exec=screenshot-editor --clipboard
+Icon=io.github.x0arch.ScreenshotEditor
+Terminal=false
+Categories=Graphics;Utility;
+MimeType=image/png;image/jpeg;image/webp;
+StartupWMClass=io.github.x0arch.ScreenshotEditor
