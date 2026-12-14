@@ -2,7 +2,7 @@
 
 A C++20 and Qt 6 screenshot editor for Linux. Select an area, mark the detail and right-click to copy it. With `--save-after-copy` the same action also saves your edit to disk.
 
-![Selecting a departure, marking its platform and pasting the result](docs/screenshots/workflow.gif)
+![Screenshot editor with the Airport Express row outlined and an arrow pointing to platform 12](docs/screenshots/ui.png)
 
 On Wayland, start a selection with `slurp` and pipe it straight into the editor.
 
