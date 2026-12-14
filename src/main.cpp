@@ -21,7 +21,6 @@
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QImageReader>
-#include <QImageWriter>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMainWindow>
@@ -31,7 +30,6 @@
 #include <QPainterPath>
 #include <QPlainTextEdit>
 #include <QPushButton>
-#include <QSaveFile>
 #include <QScreen>
 #include <QSettings>
 #include <QSlider>
@@ -48,10 +46,9 @@
 #include <cmath>
 #include <cstring>
 #include <functional>
-#include <limits>
 #include <optional>
 
-#include <zlib.h>
+#include "export.h"
 
 namespace {
 
@@ -89,28 +86,6 @@ struct Document {
 };
 
 constexpr qreal kPi = 3.14159265358979323846;
-
-void appendBigEndian32(QByteArray &target, quint32 value)
-{
-    const char bytes[] = {
-        char((value >> 24) & 0xff),
-        char((value >> 16) & 0xff),
-        char((value >> 8) & 0xff),
-        char(value & 0xff),
-    };
-    target.append(bytes, 4);
-}
-
-void appendPngChunk(QByteArray &target, const char type[4], const QByteArray &data)
-{
-    appendBigEndian32(target, quint32(data.size()));
-    target.append(type, 4);
-    target.append(data);
-    uLong crc = crc32(0L, Z_NULL, 0);
-    crc = crc32(crc, reinterpret_cast<const Bytef *>(type), 4);
-    crc = crc32(crc, reinterpret_cast<const Bytef *>(data.constData()), uInt(data.size()));
-    appendBigEndian32(target, quint32(crc));
-}
 
 QString toolName(Tool tool)
 {
@@ -2414,131 +2389,6 @@ private:
         });
     }
 
-    bool writeImage(const QString &path, const QImage &image)
-    {
-        if (path.isEmpty())
-            return false;
-        const QFileInfo info(path);
-        if (!QDir().mkpath(info.absolutePath())) {
-            showToast(QStringLiteral("Failed to create directory"));
-            return false;
-        }
-        QSaveFile file(path);
-        if (!file.open(QIODevice::WriteOnly)) {
-            showToast(QStringLiteral("Failed to open file"));
-            return false;
-        }
-        const QString suffix = info.suffix().toLower();
-        const QByteArray format = (suffix == QStringLiteral("jpg") || suffix == QStringLiteral("jpeg"))
-            ? QByteArray("jpeg")
-            : (suffix == QStringLiteral("webp") ? QByteArray("webp") : QByteArray("png"));
-        QImageWriter writer(&file, format);
-        if (format == "png")
-            writer.setCompression(0);
-        else
-            writer.setQuality(95);
-        writer.setOptimizedWrite(false);
-        if (!writer.write(image) || !file.commit()) {
-            showToast(QStringLiteral("Save failed: %1").arg(writer.errorString()));
-            return false;
-        }
-        outputPath_ = path;
-        return true;
-    }
-
-    static QByteArray encodePng(const QImage &image, QString *error)
-    {
-        if (image.isNull() || image.width() <= 0 || image.height() <= 0) {
-            if (error)
-                *error = QStringLiteral("Empty image");
-            return {};
-        }
-
-        const QImage rgba = image.convertToFormat(QImage::Format_RGBA8888);
-        const qint64 rowBytes = qint64(rgba.width()) * 4;
-        const qint64 rawSize = (rowBytes + 1) * rgba.height();
-        if (rawSize <= 0 || rawSize > std::numeric_limits<int>::max()) {
-            if (error)
-                *error = QStringLiteral("Image too large for PNG");
-            return {};
-        }
-
-        QByteArray raw;
-        raw.resize(int(rawSize));
-        char *destination = raw.data();
-        for (int y = 0; y < rgba.height(); ++y) {
-            *destination++ = 0; // PNG filter: None
-            std::memcpy(destination, rgba.constScanLine(y), size_t(rowBytes));
-            destination += rowBytes;
-        }
-
-        QByteArray deflate;
-        uLongf compressedSize = compressBound(uLong(raw.size()));
-        deflate.resize(qsizetype(compressedSize));
-        const int result = compress2(reinterpret_cast<Bytef *>(deflate.data()), &compressedSize,
-                                     reinterpret_cast<const Bytef *>(raw.constData()),
-                                     uLong(raw.size()), Z_BEST_SPEED);
-        if (result != Z_OK) {
-            if (error)
-                *error = QStringLiteral("PNG compression error (%1)").arg(result);
-            return {};
-        }
-        deflate.resize(qsizetype(compressedSize));
-
-        QByteArray ihdr;
-        ihdr.reserve(13);
-        appendBigEndian32(ihdr, quint32(rgba.width()));
-        appendBigEndian32(ihdr, quint32(rgba.height()));
-        ihdr.append(char(8)); // bit depth
-        ihdr.append(char(6)); // RGBA
-        ihdr.append(char(0)); // compression
-        ihdr.append(char(0)); // filtering
-        ihdr.append(char(0)); // no interlace
-
-        QByteArray encoded;
-        encoded.reserve(8 + 25 + deflate.size() + 12);
-        static constexpr char signature[] = {'\x89', 'P', 'N', 'G', '\r', '\n', '\x1a', '\n'};
-        encoded.append(signature, 8);
-        appendPngChunk(encoded, "IHDR", ihdr);
-        appendPngChunk(encoded, "IDAT", deflate);
-        appendPngChunk(encoded, "IEND", {});
-        return encoded;
-    }
-
-    bool writePng(const QString &path, const QByteArray &encoded)
-    {
-        if (path.isEmpty())
-            return false;
-        const QFileInfo info(path);
-        if (!QDir().mkpath(info.absolutePath())) {
-            showToast(QStringLiteral("Failed to create directory"));
-            return false;
-        }
-        QSaveFile file(path);
-        if (!file.open(QIODevice::WriteOnly)) {
-            showToast(QStringLiteral("Failed to open file"));
-            return false;
-        }
-        if (file.write(encoded) != encoded.size() || !file.commit()) {
-            showToast(QStringLiteral("Failed to save PNG"));
-            return false;
-        }
-        outputPath_ = path;
-        return true;
-    }
-
-    bool savePreparedImage(const QImage &image, const QByteArray &png)
-    {
-        if (outputPath_.isEmpty()) {
-            showToast(QStringLiteral("No output file specified"));
-            return false;
-        }
-        const QString suffix = QFileInfo(outputPath_).suffix().toLower();
-        if (!png.isEmpty() && (suffix.isEmpty() || suffix == QStringLiteral("png")))
-            return writePng(outputPath_, png);
-        return writeImage(outputPath_, image);
-    }
-
     void restoreAfterFailedExport()
     {
         exporting_ = false;
@@ -2560,12 +2410,14 @@ private:
         hide();
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
 
-        // Encode an immutable image in the worker; clipboard and widgets stay on the GUI thread.
-        auto *watcher = new QFutureWatcher<QByteArray>(this);
-        connect(watcher, &QFutureWatcher<QByteArray>::finished, this, [this, watcher, image, copy] {
-            const QByteArray png = watcher->result();
+        // Keep encoding and helper I/O off the GUI thread.
+        const QString platform = QGuiApplication::platformName();
+        auto *watcher = new QFutureWatcher<EncodedImage>(this);
+        connect(watcher, &QFutureWatcher<EncodedImage>::finished, this, [this, watcher, image, copy] {
+            const auto result = watcher->result();
+            const QByteArray &png = result.png;
             watcher->deleteLater();
-            if (copy) {
+            if (copy && !result.handedOff) {
                 if (!png.isEmpty()) {
                     auto *mime = new QMimeData;
                     mime->setData(QStringLiteral("image/png"), png);
@@ -2574,20 +2426,16 @@ private:
                     QGuiApplication::clipboard()->setImage(image, QClipboard::Clipboard);
                 }
             }
-            if ((!copy || saveAfterCopy_) && !savePreparedImage(image, png)) {
+            QString error;
+            if ((!copy || saveAfterCopy_) && !savePreparedImage(outputPath_, image, png, &error)) {
                 restoreAfterFailedExport();
-                if (copy)
-                    showToast(QStringLiteral("Copied, but failed to save file"));
+                showToast(copy ? QStringLiteral("Copied, but failed to save file") : error);
                 return;
             }
-            QTimer::singleShot(copy ? 220 : 0, qApp, &QCoreApplication::quit);
+            QTimer::singleShot(copy && !result.handedOff ? 220 : 0, qApp, &QCoreApplication::quit);
         });
-        watcher->setFuture(QtConcurrent::run([image] {
-            QString error;
-            const QByteArray png = encodePng(image, &error);
-            if (png.isEmpty())
-                qWarning("PNG: %s", qPrintable(error));
-            return png;
+        watcher->setFuture(QtConcurrent::run([image, copy, platform] {
+            return prepareImage(image, copy, platform);
         }));
     }
 

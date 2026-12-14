@@ -1,12 +1,20 @@
 # screenshot-editor
 
-Fast native screenshot annotation & redaction editor for Linux (Wayland and X11), written in C++20 and Qt 6 with direct clipboard integration and stdin PPM piping.
+Select an area, mark the detail and right-click to copy it. With `--save-after-copy` the same action also saves your edit to disk.
 
-![screenshot-editor UI](docs/screenshots/ui.png)
+![Selecting a departure, marking its platform and pasting the result](docs/screenshots/workflow.gif)
+
+On Wayland, start a selection with `slurp` and pipe it straight into the editor.
+
+```bash
+area=$(slurp) && grim -g "$area" -t ppm - | screenshot-editor --input - --output annotated.png --save-after-copy
+```
+
+**Clipboard after exit.** Install `wl-clipboard` on Wayland or `xclip` on X11. The helper keeps the PNG available after the window closes. If the helper is missing or fails, the Qt fallback needs a running clipboard manager for persistence.
 
 ## Features
 
-- **Direct clipboard & stdin input:** Load from file (`--input FILE`), raw `stdin` streams (`--input -`, e.g., `grim -t ppm -`), or directly from the system clipboard (`--clipboard` / `-c`). Copies lossless PNG data directly to `QClipboard`.
+- **Direct clipboard & stdin input:** Load from file (`--input FILE`), raw `stdin` streams (`--input -`, e.g., `grim -t ppm -`), or directly from the system clipboard (`--clipboard` / `-c`). Copies lossless PNG data.
 - **Annotation & redaction tools:** Pointer/move, Crop, Brush, Highlighter, Line, Arrow, Rectangle, Ellipse, Text, Numbered Markers, fast separable in-place Blur, and block Pixelate.
 - **Precision controls:** Hold `Shift` to snap lines/arrows to 45° increments or lock rectangles/ellipses to squares/circles. Color, stroke width, and fill toggle persist across sessions.
 - **Bounded image decoding:** Configures Qt's image allocation limit (`256 MiB`), rejects oversized image dimensions (`> 16384px`) prior to pixel allocation, and caps `stdin` reads at `128 MiB`.
@@ -40,7 +48,7 @@ cmake --build build
 cmake --install build
 ```
 
-This installs the `screenshot-editor` binary (`~344 KiB`), `io.github.x0arch.ScreenshotEditor.desktop`, and the vector application icon.
+This installs the `screenshot-editor` binary, `io.github.x0arch.ScreenshotEditor.desktop`, and the vector application icon.
 
 ## Usage
 
@@ -58,6 +66,16 @@ grim -t ppm - | screenshot-editor --input - --output edited.png --save-after-cop
 QT_QPA_PLATFORM=offscreen screenshot-editor --self-test --self-test-output /tmp/render-check.png
 QT_QPA_PLATFORM=offscreen screenshot-editor --ui-self-test --ui-self-test-output /tmp/ui-check.png
 ```
+
+## Testing the clipboard
+
+The [X11 regression test](tests/clipboard-x11.sh) runs in Xvfb without a clipboard manager. It compares the pasted bytes with the saved PNG after the editor exits.
+
+```bash
+timeout 30s xvfb-run -a sh tests/clipboard-x11.sh ./build/screenshot-editor
+```
+
+For Wayland, use an isolated session without a clipboard manager. Run the selection example above, draw a mark and right-click. After the editor exits, run `wl-paste -t image/png | cmp annotated.png -`. A successful comparison produces no output.
 
 ## License
 

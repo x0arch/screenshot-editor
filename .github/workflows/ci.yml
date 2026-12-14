@@ -21,7 +21,7 @@ jobs:
             cmake \
             ninja-build \
             qt6-base-dev \
-            zlib1g-dev
+            zlib1g-dev libxcb-cursor0 xvfb xauth xdotool xclip
 
       - name: Configure and build (Release)
         run: |
@@ -32,3 +32,6 @@ jobs:
         run: |
           QT_QPA_PLATFORM=offscreen ./build/screenshot-editor --self-test
           QT_QPA_PLATFORM=offscreen ./build/screenshot-editor --ui-self-test
+
+      - name: Paste PNG after the editor exits
+        run: timeout 30s xvfb-run -a sh tests/clipboard-x11.sh ./build/screenshot-editor

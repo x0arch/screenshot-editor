@@ -11,6 +11,7 @@ find_package(ZLIB REQUIRED)
 
 qt_add_executable(screenshot-editor
     src/main.cpp
+    src/export.cpp
 )
 
 target_link_libraries(screenshot-editor PRIVATE Qt6::Widgets Qt6::Concurrent ZLIB::ZLIB)
