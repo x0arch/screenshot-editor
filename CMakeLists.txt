@@ -11,7 +11,14 @@ find_package(ZLIB REQUIRED)
 
 qt_add_executable(screenshot-editor
     src/main.cpp
+    src/canvas.cpp
+    src/colorpicker.cpp
+    src/document.cpp
+    src/editorwindow.cpp
+    src/effects.cpp
     src/export.cpp
+    src/selftest.cpp
+    src/tools.cpp
 )
 
 target_link_libraries(screenshot-editor PRIVATE Qt6::Widgets Qt6::Concurrent ZLIB::ZLIB)

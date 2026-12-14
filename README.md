@@ -1,6 +1,6 @@
 # screenshot-editor
 
-Select an area, mark the detail and right-click to copy it. With `--save-after-copy` the same action also saves your edit to disk.
+A C++20 and Qt 6 screenshot editor for Linux. Select an area, mark the detail and right-click to copy it. With `--save-after-copy` the same action also saves your edit to disk.
 
 ![Selecting a departure, marking its platform and pasting the result](docs/screenshots/workflow.gif)
 
@@ -11,6 +11,32 @@ area=$(slurp) && grim -g "$area" -t ppm - | screenshot-editor --input - --output
 ```
 
 **Clipboard after exit.** Install `wl-clipboard` on Wayland or `xclip` on X11. The helper keeps the PNG available after the window closes. If the helper is missing or fails, the Qt fallback needs a running clipboard manager for persistence.
+
+## Startup time
+
+In a [headless Wayland benchmark](tests/startup.py), screenshot-editor sent its first frame in **about half the time of Satty 0.23.0** at both input sizes.
+
+| PPM input | screenshot-editor | Satty 0.23.0 |
+| --- | ---: | ---: |
+| 640 × 360 | **51.8 ms** | 105.3 ms |
+| 1920 × 1080 | **60.1 ms** | 118.0 ms |
+
+Each value is the median of 20 launches after one warm-up per application and size. The test alternates launch order and feeds both programs the same pre-generated PPM through standard input. Timing starts at process launch and ends when Weston receives the first window surface commit with a buffer attached.
+
+This measures startup only. It excludes screen capture, display scanout, drawing and clipboard export. Results will vary with the hardware, compositor and renderer.
+
+<details>
+<summary>Reproduce the comparison</summary>
+
+The run used a Release build on an Intel Core i5-11400F with Weston 15.0.1 (headless, Pixman, 2560 × 1440), Qt Wayland and GTK's Cairo renderer. The benchmark uses a private display without a desktop session bus.
+
+After building, install Python 3, FFmpeg, Satty and Weston with its kiosk shell, then run from the project root.
+
+```bash
+python3 tests/startup.py ./build/screenshot-editor
+```
+
+</details>
 
 ## Features
 

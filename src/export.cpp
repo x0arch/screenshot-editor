@@ -164,3 +164,12 @@ bool savePreparedImage(const QString &path, const QImage &image, const QByteArra
     }
     return true;
 }
+
+QString resolveOutputPath(const QString &inputPath, const QString &explicitOutput)
+{
+    if (!explicitOutput.isEmpty())
+        return explicitOutput;
+    if (inputPath != QStringLiteral("-"))
+        return inputPath;
+    return {};
+}
