@@ -32,3 +32,12 @@ target_compile_options(screenshot-editor PRIVATE
 install(TARGETS screenshot-editor RUNTIME DESTINATION bin)
 install(FILES packaging/io.github.x0arch.ScreenshotEditor.desktop DESTINATION share/applications)
 install(FILES resources/io.github.x0arch.ScreenshotEditor.svg DESTINATION share/icons/hicolor/scalable/apps)
+
+# Use the linked libraries to derive the Ubuntu runtime dependencies.
+set(CPACK_PACKAGE_CONTACT "x0arch <x0arch@users.noreply.github.com>")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Annotate screenshots and copy the result to the clipboard")
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "libxcb-cursor0")
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-wayland, wl-clipboard, xclip")
+install(FILES LICENSE DESTINATION share/doc/screenshot-editor RENAME copyright)
+include(CPack)

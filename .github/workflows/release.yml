@@ -1,0 +1,86 @@
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check project version and tag
+        shell: bash
+        run: |
+          version=$(awk '/^project\(screenshot-editor VERSION / {print $3}' CMakeLists.txt)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" == "v$version" ]]
+          fi
+          mkdir dist
+
+      - name: Build, test and package for Ubuntu 24.04
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build qt6-base-dev zlib1g-dev
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build
+          QT_QPA_PLATFORM=offscreen build/screenshot-editor --self-test
+          QT_QPA_PLATFORM=offscreen build/screenshot-editor --ui-self-test
+          (cd build && cpack -G DEB)
+          cp build/*.deb dist/screenshot-editor-ubuntu-24.04-amd64.deb
+
+      - name: Check packaged UI, icons and clipboard persistence on a fresh install
+        run: |
+          docker run --rm -i -v "$PWD:/source:ro" ubuntu:24.04 bash -eu <<'TEST'
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends /source/dist/*.deb xvfb xauth xdotool xclip
+          test -s /usr/share/icons/hicolor/scalable/apps/io.github.x0arch.ScreenshotEditor.svg
+          test -s /usr/share/applications/io.github.x0arch.ScreenshotEditor.desktop
+          QT_QPA_PLATFORM=offscreen screenshot-editor --ui-self-test
+          timeout 30s xvfb-run -a sh /source/tests/clipboard-x11.sh /usr/bin/screenshot-editor
+          TEST
+
+      - name: Generate checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: dist/
+          if-no-files-found: error
+
+  draft:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+      - name: Verify and stage release for review
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --draft --title "$GITHUB_REF_NAME" --generate-notes --notes-file - <<'NOTES'
+          Screenshot Editor for Ubuntu 24.04 amd64 includes annotation tools, PNG export and clipboard support.
+          Install with `sudo apt install ./screenshot-editor-ubuntu-24.04-amd64.deb`.
+          Keep the recommended wl-clipboard or xclip helper installed for clipboard access after exit.
+
+          Check the downloaded files with `sha256sum -c SHA256SUMS.txt --ignore-missing`.
+          NOTES
