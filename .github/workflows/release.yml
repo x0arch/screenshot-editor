@@ -84,7 +84,7 @@ jobs:
           QT_QPA_PLATFORM=offscreen screenshot-editor --ui-self-test
           test -s /usr/share/icons/hicolor/scalable/apps/io.github.x0arch.ScreenshotEditor.svg
           test -s /usr/share/applications/io.github.x0arch.ScreenshotEditor.desktop
-          pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth xdotool xclip
+          pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth xdotool xclip diffutils
           timeout 30s xvfb-run -a sh /source/tests/clipboard-x11.sh /usr/bin/screenshot-editor
           ARCH
 
@@ -106,7 +106,7 @@ jobs:
           mkdir dist
           docker run --rm -i -v "$PWD:/source:ro" -v "$PWD/dist:/out" debian:13-slim bash -eu <<'DEB'
           apt-get update
-          apt-get install -y --no-install-recommends build-essential cmake ninja-build qt6-base-dev zlib1g-dev
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build qt6-base-dev zlib1g-dev file
           cmake -S /source -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
           cd /build
           cmake --build .
