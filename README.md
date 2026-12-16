@@ -1,6 +1,24 @@
-# screenshot-editor
+<p align="center">
+  <img src="resources/io.github.x0arch.ScreenshotEditor.svg" width="96" height="96" alt="Screenshot Editor icon">
+</p>
 
-A C++20 and Qt 6 screenshot editor for Linux. Select an area, mark the detail and right-click to copy it. With `--save-after-copy` the same action also saves your edit to disk.
+<h1 align="center">Screenshot Editor</h1>
+
+<p align="center">
+  Annotate a screenshot and copy the result with a right-click.
+</p>
+
+<p align="center">
+  <a href="https://github.com/x0arch/screenshot-editor/releases/latest/download/screenshot-editor-ubuntu-24.04-amd64.deb"><b>Ubuntu 24.04 · amd64 (.deb)</b></a> ·
+  <a href="https://github.com/x0arch/screenshot-editor/releases">All downloads</a>
+</p>
+
+<p align="center">
+  <a href="#build--install">Build from source</a> ·
+  <a href="#startup-time">Benchmarks</a> ·
+  <a href="LICENSE">License</a> ·
+  <a href="https://github.com/x0arch/screenshot-editor/issues">Report an issue</a>
+</p>
 
 ![Screenshot editor with the Airport Express row outlined and an arrow pointing to platform 12](docs/screenshots/editor-preview.png)
 
@@ -12,6 +30,17 @@ area=$(slurp) && grim -g "$area" -t ppm - | screenshot-editor --input - --output
 
 **Clipboard after exit.** Install `wl-clipboard` on Wayland or `xclip` on X11. The helper keeps the PNG available after the window closes. If the helper is missing or fails, the Qt fallback needs a running clipboard manager for persistence.
 
+## Install on Ubuntu 24.04
+
+Download the amd64 package above. From the directory containing the file, run
+
+```bash
+sudo apt install ./screenshot-editor-ubuntu-24.04-amd64.deb
+screenshot-editor --input screenshot.png --output annotated.png --save-after-copy
+```
+
+Replace `screenshot.png` with your own image. Draw an arrow and right-click to copy the PNG and save it as `annotated.png`.
+
 ## Startup time
 
 In a [headless Wayland benchmark](tests/startup.py), screenshot-editor sent its first frame in **about half the time of Satty 0.23.0** at both input sizes.
@@ -21,12 +50,12 @@ In a [headless Wayland benchmark](tests/startup.py), screenshot-editor sent its 
 | 640 × 360 | **51.8 ms** | 105.3 ms |
 | 1920 × 1080 | **60.1 ms** | 118.0 ms |
 
+<details>
+<summary>Measurement method and reproduction</summary>
+
 Each value is the median of 20 launches after one warm-up per application and size. The test alternates launch order and feeds both programs the same pre-generated PPM through standard input. Timing starts at process launch and ends when Weston receives the first window surface commit with a buffer attached.
 
 This measures startup only. It excludes screen capture, display scanout, drawing and clipboard export. Results will vary with the hardware, compositor and renderer.
-
-<details>
-<summary>Reproduce the comparison</summary>
 
 The run used a Release build on an Intel Core i5-11400F with Weston 15.0.1 (headless, Pixman, 2560 × 1440), Qt Wayland and GTK's Cairo renderer. The benchmark uses a private display without a desktop session bus.
 
@@ -93,7 +122,8 @@ QT_QPA_PLATFORM=offscreen screenshot-editor --self-test --self-test-output /tmp/
 QT_QPA_PLATFORM=offscreen screenshot-editor --ui-self-test --ui-self-test-output /tmp/ui-check.png
 ```
 
-## Testing the clipboard
+<details>
+<summary>Test clipboard persistence</summary>
 
 The [X11 regression test](tests/clipboard-x11.sh) runs in Xvfb without a clipboard manager. It compares the pasted bytes with the saved PNG after the editor exits.
 
@@ -102,6 +132,8 @@ timeout 30s xvfb-run -a sh tests/clipboard-x11.sh ./build/screenshot-editor
 ```
 
 For Wayland, use an isolated session without a clipboard manager. Run the selection example above, draw a mark and right-click. After the editor exits, run `wl-paste -t image/png | cmp annotated.png -`. A successful comparison produces no output.
+
+</details>
 
 ## License
 
