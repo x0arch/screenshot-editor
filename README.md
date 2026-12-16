@@ -9,15 +9,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/x0arch/screenshot-editor/releases/latest/download/screenshot-editor-ubuntu-24.04-amd64.deb"><b>Ubuntu 24.04 · amd64 (.deb)</b></a> ·
-  <a href="https://github.com/x0arch/screenshot-editor/releases">All downloads</a>
+  <a href="https://github.com/x0arch/screenshot-editor/releases/latest/download/screenshot-editor-ubuntu-24.04-amd64.deb"><b>Ubuntu 24.04 (.deb)</b></a> ·
+  <a href="https://github.com/x0arch/screenshot-editor/releases">All&nbsp;downloads</a>
 </p>
 
 <p align="center">
-  <a href="#build--install">Build from source</a> ·
+  <a href="#build--install">Build</a> ·
   <a href="#startup-time">Benchmarks</a> ·
   <a href="LICENSE">License</a> ·
-  <a href="https://github.com/x0arch/screenshot-editor/issues">Report an issue</a>
+  <a href="https://github.com/x0arch/screenshot-editor/issues">Issues</a>
 </p>
 
 ![Screenshot editor with the Airport Express row outlined and an arrow pointing to platform 12](docs/screenshots/editor-preview.png)
