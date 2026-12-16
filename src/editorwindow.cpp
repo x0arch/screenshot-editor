@@ -58,11 +58,12 @@ EditorWindow::EditorWindow(QImage image, QString outputPath, bool saveAfterCopy)
     toolbarLayout->setContentsMargins(12, 7, 12, 7);
     toolbarLayout->setSpacing(0);
 
+    constexpr int buttonSpacing = 6;
     auto *leftZone = new QWidget;
     leftZone->setFixedWidth(300);
     auto *left = new QHBoxLayout(leftZone);
     left->setContentsMargins(0, 0, 0, 0);
-    left->setSpacing(7);
+    left->setSpacing(buttonSpacing);
 
     colorButton_ = new ColorSwatchButton;
     colorButton_->setColor(canvas_->color());
@@ -91,7 +92,7 @@ EditorWindow::EditorWindow(QImage image, QString outputPath, bool saveAfterCopy)
     auto *centerZone = new QWidget;
     auto *center = new QHBoxLayout(centerZone);
     center->setContentsMargins(0, 0, 0, 0);
-    center->setSpacing(3);
+    center->setSpacing(buttonSpacing);
     center->addStretch(1);
 
     toolGroup_ = new QActionGroup(this);
@@ -102,8 +103,6 @@ EditorWindow::EditorWindow(QImage image, QString outputPath, bool saveAfterCopy)
         Tool::Text, Tool::Marker, Tool::Blur, Tool::Pixelate,
     };
     for (Tool tool : allTools) {
-        if (tool == Tool::Brush || tool == Tool::Line || tool == Tool::Text || tool == Tool::Blur)
-            center->addSpacing(8);
         auto *action = new QAction(toolIcon(tool), toolName(tool), this);
         action->setCheckable(true);
         action->setData(static_cast<int>(tool));
@@ -124,7 +123,7 @@ EditorWindow::EditorWindow(QImage image, QString outputPath, bool saveAfterCopy)
     rightZone->setFixedWidth(300);
     auto *right = new QHBoxLayout(rightZone);
     right->setContentsMargins(0, 0, 0, 0);
-    right->setSpacing(3);
+    right->setSpacing(buttonSpacing);
     right->addStretch(1);
     auto addButton = [right](EditorAction action, const QString &name, const QString &tip) {
         auto *button = new QToolButton;
@@ -139,12 +138,10 @@ EditorWindow::EditorWindow(QImage image, QString outputPath, bool saveAfterCopy)
     };
     auto *undo = addButton(EditorAction::Undo, QStringLiteral("undoButton"), QStringLiteral("Undo (Ctrl+Z)"));
     auto *redo = addButton(EditorAction::Redo, QStringLiteral("redoButton"), QStringLiteral("Redo (Ctrl+Shift+Z)"));
-    right->addSpacing(8);
     auto *copy = addButton(EditorAction::Copy, QStringLiteral("copyButton"),
                            saveAfterCopy_ ? QStringLiteral("Copy and save (Ctrl+C)")
                                           : QStringLiteral("Copy (Ctrl+C)"));
     auto *save = addButton(EditorAction::Save, QStringLiteral("saveButton"), QStringLiteral("Save (Enter)"));
-    right->addSpacing(8);
     auto *closeButton = addButton(EditorAction::Close, QStringLiteral("closeButton"), QStringLiteral("Close (Esc)"));
 
     connect(undo, &QToolButton::clicked, canvas_, &Canvas::undo);

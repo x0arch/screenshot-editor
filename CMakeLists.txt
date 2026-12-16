@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(screenshot-editor VERSION 0.1.1 LANGUAGES CXX)
+project(screenshot-editor VERSION 0.1.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -38,6 +38,9 @@ set(CPACK_PACKAGE_CONTACT "x0arch <x0arch@users.noreply.github.com>")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Annotate screenshots and copy the result to the clipboard")
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "libxcb-cursor0")
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-wayland, wl-clipboard, xclip")
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-wayland, wl-clipboard, xclip, qt6-image-formats-plugins")
 install(FILES LICENSE DESTINATION share/doc/screenshot-editor RENAME copyright)
+set(CPACK_RPM_PACKAGE_LICENSE "MIT")
+set(CPACK_RPM_PACKAGE_RECOMMENDS "wl-clipboard, xclip, qt6-qtimageformats")
+set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION "/usr/share/applications" "/usr/share/icons" "/usr/share/icons/hicolor" "/usr/share/icons/hicolor/scalable" "/usr/share/icons/hicolor/scalable/apps")
 include(CPack)

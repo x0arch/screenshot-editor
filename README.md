@@ -9,7 +9,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/x0arch/screenshot-editor/releases/latest/download/screenshot-editor-ubuntu-24.04-amd64.deb"><b>Ubuntu 24.04 (.deb)</b></a> ·
+  <a href="https://github.com/x0arch/screenshot-editor/releases/latest/download/screenshot-editor-x86_64.pkg.tar.zst"><b>Arch Linux</b></a> ·
+  <a href="https://github.com/x0arch/screenshot-editor/releases/latest/download/screenshot-editor-ubuntu-24.04-amd64.deb"><b>Ubuntu 24.04</b></a> ·
+  <a href="https://github.com/x0arch/screenshot-editor/releases/latest/download/screenshot-editor-debian-13-amd64.deb"><b>Debian 13</b></a> ·
+  <a href="https://github.com/x0arch/screenshot-editor/releases/latest/download/screenshot-editor-fedora-44-x86_64.rpm"><b>Fedora 44</b></a><br>
   <a href="https://github.com/x0arch/screenshot-editor/releases">All&nbsp;downloads</a>
 </p>
 
@@ -30,12 +33,22 @@ area=$(slurp) && grim -g "$area" -t ppm - | screenshot-editor --input - --output
 
 **Clipboard after exit.** Install `wl-clipboard` on Wayland or `xclip` on X11. The helper keeps the PNG available after the window closes. If the helper is missing or fails, the Qt fallback needs a running clipboard manager for persistence.
 
-## Install on Ubuntu 24.04
+## Install
 
-Download the amd64 package above. From the directory containing the file, run
+Download the x86_64 package for your distribution. In the directory containing the download, run the matching command.
+
+| Distribution | Install |
+| --- | --- |
+| Arch Linux | `sudo pacman -U ./screenshot-editor-x86_64.pkg.tar.zst` |
+| Ubuntu 24.04 | `sudo apt install ./screenshot-editor-ubuntu-24.04-amd64.deb` |
+| Debian 13 | `sudo apt install ./screenshot-editor-debian-13-amd64.deb` |
+| Fedora 44 | `sudo dnf install ./screenshot-editor-fedora-44-x86_64.rpm` |
+
+## Open and save
+
+Copy an image, then launch **Screenshot Editor** from the app menu. Save opens a file picker with `screenshot.png` suggested. To edit an existing file and save a separate copy, run
 
 ```bash
-sudo apt install ./screenshot-editor-ubuntu-24.04-amd64.deb
 screenshot-editor --input screenshot.png --output annotated.png --save-after-copy
 ```
 
@@ -43,7 +56,11 @@ Replace `screenshot.png` with your own image. Draw an arrow and right-click to c
 
 The right side of the toolbar has **Undo**, **Redo**, **Copy**, **Save** and **Close**. Hover over a button to see its shortcut.
 
-**Saving without `--output`** opens a file picker for clipboard and standard input. If you opened a file, Save overwrites that file. Use `--output` to keep the original.
+**Where files go**
+
+- `--output PATH` saves to that path. Relative paths start in the working directory.
+- Without `--output`, Save **overwrites the input file** or asks for a filename when the image came from the clipboard or standard input.
+- Copy exits without saving a file unless you pass `--save-after-copy`.
 
 ## Startup time
 

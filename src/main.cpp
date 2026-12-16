@@ -47,7 +47,7 @@ int main(int argc, char **argv)
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("screenshot-editor"));
     app.setApplicationDisplayName(QStringLiteral("Screenshot Editor"));
-    app.setApplicationVersion(QStringLiteral("0.1.1"));
+    app.setApplicationVersion(QStringLiteral("0.1.2"));
     QGuiApplication::setDesktopFileName(QStringLiteral("io.github.x0arch.ScreenshotEditor"));
 
     QCommandLineParser parser;

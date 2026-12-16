@@ -175,7 +175,7 @@ int normalizeShortcutKey(const QKeyEvent *event)
 namespace {
 
 // Keep the strokes on the same 22-unit grid at normal and HiDPI sizes.
-QIcon makeIcon(const QPainterPath &path, int size = toolbarIconSize, Qt::BrushStyle fill = Qt::NoBrush)
+QIcon makeIcon(const QPainterPath &path, int size = toolbarIconSize)
 {
     QIcon icon;
     for (qreal scale : {1.0, 1.25, 1.5, 2.0, 3.0}) {
@@ -187,7 +187,6 @@ QIcon makeIcon(const QPainterPath &path, int size = toolbarIconSize, Qt::BrushSt
         painter.scale(pixels / 22.0, pixels / 22.0);
         const QColor ink("#dedede");
         painter.setPen(QPen(ink, 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        painter.setBrush(QBrush(ink, fill));
         painter.drawPath(path);
         painter.end();
         icon.addPixmap(pixmap);
@@ -265,7 +264,7 @@ QIcon toolIcon(Tool tool)
         path.quadTo(11.8, 11.8, 11.5, 12.5);
         path.lineTo(9.5, 19);
         path.closeSubpath();
-        return makeIcon(path, toolbarIconSize, Qt::SolidPattern);
+        break;
     case Tool::Crop:
         path.moveTo(6, 3);
         path.lineTo(6, 13);
@@ -278,32 +277,29 @@ QIcon toolIcon(Tool tool)
         break;
     case Tool::Brush:
         path.moveTo(3, 19);
-        path.lineTo(4, 15);
-        path.lineTo(12.5, 6.5);
-        path.lineTo(15.5, 9.5);
-        path.lineTo(7, 18);
+        path.lineTo(4, 14);
+        path.lineTo(14.2, 3.8);
+        path.cubicTo(16.9, 1.1, 20.9, 5.1, 18.2, 7.8);
+        path.lineTo(8, 18);
         path.closeSubpath();
-        path.moveTo(15, 4);
-        path.lineTo(15.5, 3.5);
-        path.quadTo(17, 2, 18.5, 3.5);
-        path.quadTo(20, 5, 18.5, 6.5);
-        path.lineTo(18, 7);
-        path.closeSubpath();
-        return makeIcon(path, toolbarIconSize, Qt::SolidPattern);
+        path.moveTo(12, 6);
+        path.lineTo(16, 10);
+        break;
     case Tool::Highlight:
-        path.moveTo(14.5, 3);
+        path.moveTo(3, 15.5);
+        path.lineTo(6.5, 12);
+        path.lineTo(6.5, 10);
+        path.lineTo(13.5, 3);
+        path.quadTo(14, 2.5, 14.5, 3);
         path.lineTo(19, 7.5);
-        path.lineTo(11.5, 15);
-        path.lineTo(7, 10.5);
+        path.quadTo(19.5, 8, 19, 8.5);
+        path.lineTo(12, 15.5);
         path.closeSubpath();
-        path.moveTo(8, 11.5);
-        path.lineTo(4.5, 15);
-        path.lineTo(8.5, 15);
-        path.lineTo(10, 13.5);
-        path.closeSubpath();
+        path.moveTo(6.5, 10);
+        path.lineTo(12, 15.5);
         path.moveTo(3, 19);
         path.lineTo(19, 19);
-        return makeIcon(path, toolbarIconSize, Qt::SolidPattern);
+        break;
     case Tool::Line:
         path.moveTo(3, 19);
         path.lineTo(19, 3);
@@ -341,13 +337,12 @@ QIcon toolIcon(Tool tool)
         path.lineTo(11.5, 14.5);
         break;
     case Tool::Blur:
-        path.moveTo(11, 3);
-        path.cubicTo(8, 6, 3, 9, 3, 13);
-        path.cubicTo(3, 21, 19, 21, 19, 13);
-        path.cubicTo(19, 9, 14, 6, 11, 3);
+        path.moveTo(11, 2.5);
+        path.cubicTo(9, 5.5, 4, 9, 4, 12.5);
+        path.cubicTo(4, 16.4, 7.1, 19.5, 11, 19.5);
+        path.cubicTo(14.9, 19.5, 18, 16.4, 18, 12.5);
+        path.cubicTo(18, 9, 13, 5.5, 11, 2.5);
         path.closeSubpath();
-        path.moveTo(8, 13);
-        path.quadTo(8, 15, 10, 15.5);
         break;
     case Tool::Pixelate:
         for (int y : {3, 13})

@@ -1,0 +1,29 @@
+pkgname=screenshot-editor
+pkgver=0.1.2
+pkgrel=1
+pkgdesc='Annotate screenshots and copy the result to the clipboard'
+arch=(x86_64)
+url='https://github.com/x0arch/screenshot-editor'
+license=(MIT)
+depends=(qt6-base zlib)
+makedepends=(cmake ninja)
+optdepends=('wl-clipboard: keep copied images available on Wayland'
+            'xclip: keep copied images available on X11'
+            'qt6-imageformats: extra formats such as WebP')
+options=('!debug')
+
+build() {
+    cmake -S "$startdir/../.." -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build build
+}
+
+check() {
+    export QT_QPA_PLATFORM=offscreen
+    build/screenshot-editor --self-test
+    build/screenshot-editor --ui-self-test
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dm644 "$startdir/../../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

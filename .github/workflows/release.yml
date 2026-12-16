@@ -49,18 +49,128 @@ jobs:
           timeout 30s xvfb-run -a sh /source/tests/clipboard-x11.sh /usr/bin/screenshot-editor
           TEST
 
-      - name: Generate checksums
-        working-directory: dist
-        run: sha256sum * > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-original
+          path: dist/
+          if-no-files-found: error
+
+  arch:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build and test as an unprivileged user on Arch
+        run: |
+          mkdir dist
+          docker run --rm -i -v "$PWD:/source:ro" -v "$PWD/dist:/out" archlinux:base-devel bash -eu <<'ARCH'
+          pacman -Syu --noconfirm --needed qt6-base cmake ninja
+          useradd -m builder
+          cp -R /source /build
+          chown -R builder:builder /build
+          cd /build/packaging/arch
+          test "$(sed -n 's/^pkgver=//p' PKGBUILD)" = "$(awk '/^project\(screenshot-editor VERSION / {print $3}' ../../CMakeLists.txt)"
+          runuser -u builder -- makepkg --clean
+          cp screenshot-editor-*-x86_64.pkg.tar.zst /out/screenshot-editor-x86_64.pkg.tar.zst
+          ARCH
+
+      - name: Check the package on a clean Arch installation
+        run: |
+          docker run --rm -i -v "$PWD:/source:ro" archlinux:base bash -eu <<'ARCH'
+          pacman -Syu --noconfirm
+          pacman -U --noconfirm /source/dist/*.pkg.tar.zst
+          QT_QPA_PLATFORM=offscreen screenshot-editor --ui-self-test
+          test -s /usr/share/icons/hicolor/scalable/apps/io.github.x0arch.ScreenshotEditor.svg
+          test -s /usr/share/applications/io.github.x0arch.ScreenshotEditor.desktop
+          pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth xdotool xclip
+          timeout 30s xvfb-run -a sh /source/tests/clipboard-x11.sh /usr/bin/screenshot-editor
+          ARCH
 
       - uses: actions/upload-artifact@v4
         with:
-          name: packages
+          name: packages-arch
+          path: dist/
+          if-no-files-found: error
+
+  debian:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build and test on Debian 13
+        run: |
+          mkdir dist
+          docker run --rm -i -v "$PWD:/source:ro" -v "$PWD/dist:/out" debian:13-slim bash -eu <<'DEB'
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build qt6-base-dev zlib1g-dev
+          cmake -S /source -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cd /build
+          cmake --build .
+          QT_QPA_PLATFORM=offscreen ./screenshot-editor --self-test
+          QT_QPA_PLATFORM=offscreen ./screenshot-editor --ui-self-test
+          cpack -G DEB
+          cp *.deb /out/screenshot-editor-debian-13-amd64.deb
+          DEB
+
+      - name: Check the installed editor on Debian 13
+        run: |
+          docker run --rm -i -v "$PWD:/source:ro" debian:13-slim bash -eu <<'TEST'
+          apt-get update
+          apt-get install -y --no-install-recommends /source/dist/*.deb xvfb xauth xdotool xclip
+          test -s /usr/share/applications/io.github.x0arch.ScreenshotEditor.desktop
+          test -s /usr/share/icons/hicolor/scalable/apps/io.github.x0arch.ScreenshotEditor.svg
+          QT_QPA_PLATFORM=offscreen screenshot-editor --ui-self-test
+          timeout 30s xvfb-run -a sh /source/tests/clipboard-x11.sh /usr/bin/screenshot-editor
+          TEST
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-debian
+          path: dist/
+          if-no-files-found: error
+
+  fedora:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build and test the RPM on Fedora 44
+        run: |
+          mkdir dist
+          docker run --rm -i -v "$PWD:/source:ro" -v "$PWD/dist:/out" fedora:44 bash -eu <<'RPM'
+          dnf install -y --setopt=install_weak_deps=False gcc-c++ cmake ninja-build qt6-qtbase-devel zlib-devel rpm-build
+          cmake -S /source -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cd /build
+          cmake --build .
+          QT_QPA_PLATFORM=offscreen ./screenshot-editor --self-test
+          QT_QPA_PLATFORM=offscreen ./screenshot-editor --ui-self-test
+          cpack -G RPM
+          cp *.rpm /out/screenshot-editor-fedora-44-x86_64.rpm
+          RPM
+
+      - name: Check installation in a fresh Fedora container
+        run: |
+          docker run --rm -i -v "$PWD:/source:ro" fedora:44 bash -eu <<'TEST'
+          dnf install -y --setopt=install_weak_deps=False /source/dist/*.rpm
+          QT_QPA_PLATFORM=offscreen screenshot-editor --ui-self-test
+          test -s /usr/share/applications/io.github.x0arch.ScreenshotEditor.desktop
+          test -s /usr/share/icons/hicolor/scalable/apps/io.github.x0arch.ScreenshotEditor.svg
+          TEST
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-fedora
           path: dist/
           if-no-files-found: error
 
   draft:
-    needs: build
+    needs: [build, arch, debian, fedora]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     permissions:
@@ -68,18 +178,20 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: packages
+          pattern: packages-*
+          merge-multiple: true
           path: dist
       - name: Verify and stage release for review
         working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          sha256sum * > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" \
             --verify-tag --draft --title "$GITHUB_REF_NAME" --generate-notes --notes-file - <<'NOTES'
-          Screenshot Editor for Ubuntu 24.04 amd64 includes annotation tools, PNG export and clipboard support.
-          Install with `sudo apt install ./screenshot-editor-ubuntu-24.04-amd64.deb`.
+          Screenshot Editor for Arch Linux, Ubuntu 24.04, Debian 13 and Fedora 44 (x86_64) includes annotation tools, PNG export and clipboard support.
+          Use pacman for Arch, apt for Ubuntu or Debian, and dnf for Fedora. See the README for commands.
           Keep the recommended wl-clipboard or xclip helper installed for clipboard access after exit.
 
           Check the downloaded files with `sha256sum -c SHA256SUMS.txt --ignore-missing`.
