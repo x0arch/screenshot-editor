@@ -172,150 +172,221 @@ int normalizeShortcutKey(const QKeyEvent *event)
     return rawKey;
 }
 
+namespace {
+
+// Keep the strokes on the same 22-unit grid at normal and HiDPI sizes.
+QIcon makeIcon(const QPainterPath &path, int size = toolbarIconSize, Qt::BrushStyle fill = Qt::NoBrush)
+{
+    QIcon icon;
+    for (qreal scale : {1.0, 1.25, 1.5, 2.0, 3.0}) {
+        const int pixels = qRound(size * scale);
+        QPixmap pixmap(pixels, pixels);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.scale(pixels / 22.0, pixels / 22.0);
+        const QColor ink("#dedede");
+        painter.setPen(QPen(ink, 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter.setBrush(QBrush(ink, fill));
+        painter.drawPath(path);
+        painter.end();
+        icon.addPixmap(pixmap);
+    }
+    return icon;
+}
+
+} // namespace
+
+QIcon actionIcon(EditorAction action)
+{
+    QPainterPath path;
+    switch (action) {
+    case EditorAction::Undo:
+    case EditorAction::Redo:
+        path.moveTo(8, 4);
+        path.lineTo(3, 9);
+        path.lineTo(8, 14);
+        path.moveTo(3, 9);
+        path.lineTo(13, 9);
+        path.quadTo(19, 9, 19, 15);
+        path.lineTo(19, 18);
+        if (action == EditorAction::Redo)
+            path = QTransform().translate(22, 0).scale(-1, 1).map(path);
+        break;
+    case EditorAction::Copy:
+        path.addRoundedRect(QRectF(8, 8, 11, 11), 2.5, 2.5);
+        path.moveTo(3, 14);
+        path.lineTo(3, 5.5);
+        path.quadTo(3, 3, 5.5, 3);
+        path.lineTo(14, 3);
+        break;
+    case EditorAction::Save:
+        path.moveTo(11, 3);
+        path.lineTo(11, 14);
+        path.moveTo(6.5, 9.5);
+        path.lineTo(11, 14);
+        path.lineTo(15.5, 9.5);
+        path.moveTo(3, 15);
+        path.lineTo(3, 17);
+        path.quadTo(3, 19, 5, 19);
+        path.lineTo(17, 19);
+        path.quadTo(19, 19, 19, 17);
+        path.lineTo(19, 15);
+        break;
+    case EditorAction::Close:
+        path.moveTo(5, 5);
+        path.lineTo(17, 17);
+        path.moveTo(17, 5);
+        path.lineTo(5, 17);
+        break;
+    }
+    QIcon icon = makeIcon(path);
+    if (action == EditorAction::Undo || action == EditorAction::Redo) {
+        for (const QSize &size : icon.availableSizes()) {
+            QPixmap disabled = icon.pixmap(size, 1.0);
+            QPainter painter(&disabled);
+            painter.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+            painter.fillRect(disabled.rect(), QColor(0, 0, 0, 96));
+            painter.end();
+            icon.addPixmap(disabled, QIcon::Disabled);
+        }
+    }
+    return icon;
+}
+
 QIcon toolIcon(Tool tool)
 {
-    QPixmap pixmap(48, 48);
-    pixmap.fill(Qt::transparent);
-    QPainter painter(&pixmap);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    QPen pen(QColor("#d7d7d7"), 3.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
-    painter.setPen(pen);
-    painter.setBrush(Qt::NoBrush);
-    const QRectF box(10, 10, 28, 28);
-
+    QPainterPath path;
     switch (tool) {
-    case Tool::Pointer: {
-        QPainterPath path;
-        path.moveTo(10, 7);
-        path.lineTo(38, 28);
-        path.lineTo(27, 30);
-        path.lineTo(22, 41);
-        path.lineTo(17, 38);
-        path.lineTo(21, 29);
-        path.lineTo(10, 25);
+    case Tool::Pointer:
+        path.moveTo(3, 3);
+        path.lineTo(19, 9.5);
+        path.lineTo(12.5, 11.5);
+        path.quadTo(11.8, 11.8, 11.5, 12.5);
+        path.lineTo(9.5, 19);
         path.closeSubpath();
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(QColor("#d7d7d7"));
-        painter.drawPath(path);
-        break;
-    }
+        return makeIcon(path, toolbarIconSize, Qt::SolidPattern);
     case Tool::Crop:
-        painter.drawLine(13, 8, 13, 34);
-        painter.drawLine(13, 34, 39, 34);
-        painter.drawLine(8, 14, 34, 14);
-        painter.drawLine(34, 14, 34, 40);
+        path.moveTo(6, 3);
+        path.lineTo(6, 13);
+        path.quadTo(6, 16, 9, 16);
+        path.lineTo(19, 16);
+        path.moveTo(3, 6);
+        path.lineTo(13, 6);
+        path.quadTo(16, 6, 16, 9);
+        path.lineTo(16, 19);
         break;
-    case Tool::Brush: {
-        QPainterPath pencil;
-        pencil.moveTo(10, 38);
-        pencil.lineTo(14, 29);
-        pencil.lineTo(31, 12);
-        pencil.lineTo(37, 18);
-        pencil.lineTo(20, 35);
-        pencil.closeSubpath();
-        painter.setBrush(QColor(215, 215, 215, 70));
-        painter.drawPath(pencil);
-        painter.drawLine(31, 12, 37, 18);
-        break;
-    }
+    case Tool::Brush:
+        path.moveTo(3, 19);
+        path.lineTo(4, 15);
+        path.lineTo(12.5, 6.5);
+        path.lineTo(15.5, 9.5);
+        path.lineTo(7, 18);
+        path.closeSubpath();
+        path.moveTo(15, 4);
+        path.lineTo(15.5, 3.5);
+        path.quadTo(17, 2, 18.5, 3.5);
+        path.quadTo(20, 5, 18.5, 6.5);
+        path.lineTo(18, 7);
+        path.closeSubpath();
+        return makeIcon(path, toolbarIconSize, Qt::SolidPattern);
     case Tool::Highlight:
-        pen.setWidthF(7.5);
-        pen.setColor(QColor(215, 215, 215, 150));
-        pen.setCapStyle(Qt::FlatCap);
-        painter.setPen(pen);
-        painter.drawLine(12, 36, 36, 12);
-        pen.setWidthF(2.2);
-        pen.setColor(QColor("#d7d7d7"));
-        painter.setPen(pen);
-        painter.drawLine(9, 39, 16, 32);
-        break;
+        path.moveTo(14.5, 3);
+        path.lineTo(19, 7.5);
+        path.lineTo(11.5, 15);
+        path.lineTo(7, 10.5);
+        path.closeSubpath();
+        path.moveTo(8, 11.5);
+        path.lineTo(4.5, 15);
+        path.lineTo(8.5, 15);
+        path.lineTo(10, 13.5);
+        path.closeSubpath();
+        path.moveTo(3, 19);
+        path.lineTo(19, 19);
+        return makeIcon(path, toolbarIconSize, Qt::SolidPattern);
     case Tool::Line:
-        painter.drawLine(11, 37, 37, 11);
+        path.moveTo(3, 19);
+        path.lineTo(19, 3);
         break;
     case Tool::Arrow:
-        painter.drawLine(11, 37, 37, 11);
-        painter.drawLine(37, 11, 27, 13);
-        painter.drawLine(37, 11, 35, 21);
+        path.moveTo(3, 19);
+        path.lineTo(18.5, 3.5);
+        path.moveTo(8, 3);
+        path.lineTo(17.5, 3);
+        path.quadTo(19, 3, 19, 4.5);
+        path.lineTo(19, 14);
         break;
     case Tool::Rectangle:
-        painter.drawRoundedRect(box, 3, 3);
+        path.addRoundedRect(QRectF(3, 3, 16, 16), 3.5, 3.5);
         break;
     case Tool::Ellipse:
-        painter.drawEllipse(box);
+        path.addEllipse(QRectF(3, 3, 16, 16));
         break;
-    case Tool::Text: {
-        QFont font = makeUiFont();
-        font.setPixelSize(31);
-        font.setBold(true);
-        painter.setFont(font);
-        painter.drawText(QRectF(5, 4, 38, 39), Qt::AlignCenter, QStringLiteral("T"));
+    case Tool::Text:
+        path.moveTo(3, 6);
+        path.lineTo(3, 4.5);
+        path.quadTo(3, 3, 4.5, 3);
+        path.lineTo(17.5, 3);
+        path.quadTo(19, 3, 19, 4.5);
+        path.lineTo(19, 6);
+        path.moveTo(11, 3);
+        path.lineTo(11, 19);
+        path.moveTo(8, 19);
+        path.lineTo(14, 19);
         break;
-    }
     case Tool::Marker:
-        painter.setBrush(QColor("#d7d7d7"));
-        painter.drawEllipse(box);
-        painter.setPen(QColor("#202020"));
-        painter.drawText(box, Qt::AlignCenter, QStringLiteral("1"));
+        path.addEllipse(QRectF(3, 3, 16, 16));
+        path.moveTo(9, 9);
+        path.lineTo(11.5, 7.5);
+        path.lineTo(11.5, 14.5);
         break;
     case Tool::Blur:
-        for (int radius : {5, 10, 15})
-            painter.drawEllipse(QPointF(24, 24), radius, radius);
+        path.moveTo(11, 3);
+        path.cubicTo(8, 6, 3, 9, 3, 13);
+        path.cubicTo(3, 21, 19, 21, 19, 13);
+        path.cubicTo(19, 9, 14, 6, 11, 3);
+        path.closeSubpath();
+        path.moveTo(8, 13);
+        path.quadTo(8, 15, 10, 15.5);
         break;
     case Tool::Pixelate:
-        pen.setWidthF(2.4);
-        painter.setPen(pen);
-        for (int y = 11; y <= 29; y += 9)
-            for (int x = 11; x <= 29; x += 9)
-                painter.drawRect(QRectF(x, y, 7, 7));
+        for (int y : {3, 13})
+            for (int x : {3, 13})
+                path.addRoundedRect(QRectF(x, y, 6, 6), 1.6, 1.6);
         break;
     }
-    return QIcon(pixmap);
+    return makeIcon(path);
 }
 
 QIcon fillIcon()
 {
-    QPixmap pixmap(48, 48);
-    pixmap.fill(Qt::transparent);
-    QPainter painter(&pixmap);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    const QRectF shape(10, 10, 28, 28);
-    painter.setPen(QPen(QColor("#d7d7d7"), 3.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    painter.setBrush(Qt::NoBrush);
-    painter.drawRoundedRect(shape, 4, 4);
-    painter.setClipRect(QRectF(9, 24, 30, 15));
-    painter.fillRect(shape, QColor(215, 215, 215, 150));
-    return QIcon(pixmap);
+    QPainterPath path;
+    path.addRoundedRect(QRectF(3, 3, 16, 16), 3.5, 3.5);
+    path.moveTo(3, 11);
+    path.lineTo(19, 11);
+    path.moveTo(4, 15);
+    path.lineTo(8, 11);
+    path.moveTo(6, 19);
+    path.lineTo(14, 11);
+    path.moveTo(12, 19);
+    path.lineTo(19, 12);
+    return makeIcon(path);
 }
 
 QIcon eyedropperIcon()
 {
-    QPixmap pixmap(48, 48);
-    pixmap.fill(Qt::transparent);
-    QPainter painter(&pixmap);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    QPen pen(QColor("#d7d7d7"), 3.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
-    painter.setPen(pen);
-    painter.setBrush(Qt::NoBrush);
-
-    // Bulb and collar (top-right)
-    QPainterPath bulb;
-    bulb.moveTo(27, 17);
-    bulb.lineTo(33, 11);
-    bulb.quadTo(37, 9, 39, 11);
-    bulb.quadTo(41, 13, 39, 17);
-    bulb.lineTo(33, 23);
-    painter.setBrush(QColor(215, 215, 215, 70));
-    painter.drawPath(bulb);
-    painter.drawLine(QPointF(24, 14), QPointF(34, 24));
-
-    // Pipette body and tip (bottom-left)
-    QPainterPath tube;
-    tube.moveTo(26, 18);
-    tube.lineTo(13, 31);
-    tube.lineTo(10, 38);
-    tube.lineTo(17, 35);
-    tube.lineTo(30, 22);
-    painter.setBrush(Qt::NoBrush);
-    painter.drawPath(tube);
-    return QIcon(pixmap);
+    QPainterPath path;
+    path.moveTo(3, 19);
+    path.lineTo(4, 15);
+    path.lineTo(12, 7);
+    path.lineTo(15, 10);
+    path.lineTo(7, 18);
+    path.closeSubpath();
+    path.moveTo(10, 5);
+    path.lineTo(17, 12);
+    path.moveTo(12, 7);
+    path.lineTo(15, 4);
+    path.cubicTo(17.5, 1.5, 20.5, 4.5, 18, 7);
+    path.lineTo(15, 10);
+    return makeIcon(path, 18);
 }

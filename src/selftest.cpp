@@ -22,20 +22,6 @@
 
 int runSelfTest(const QString &outputPath)
 {
-    const QColor sampleColor("#e06c75");
-    const QColor borderColor = filledShapeBorderColor(sampleColor);
-    const QColor backgroundColor = filledShapeBackgroundColor(sampleColor);
-    if (borderColor.red() != sampleColor.red()
-        || borderColor.green() != sampleColor.green()
-        || borderColor.blue() != sampleColor.blue()
-        || borderColor.alpha() != qRound(255.0 * 0.55))
-        return 4;
-    if (backgroundColor.red() != sampleColor.red() / 2
-        || backgroundColor.green() != sampleColor.green() / 2
-        || backgroundColor.blue() != sampleColor.blue() / 2
-        || backgroundColor.alpha() != qRound(255.0 * 0.30))
-        return 5;
-
     QImage base(720, 420, QImage::Format_ARGB32_Premultiplied);
     {
         QPainter painter(&base);
@@ -117,6 +103,19 @@ int runSelfTest(const QString &outputPath)
     const QImage result = renderDocument(document);
     if (result.isNull() || result.size() != base.size() || result == base)
         return 2;
+    for (const Annotation &shape : {rectangle, ellipse}) {
+        const QPoint center = shape.rect.center().toPoint();
+        const QPoint edge(center.x(), qRound(shape.rect.top()));
+        if (result.pixelColor(center) != shape.color || result.pixelColor(edge) != shape.color)
+            return 4;
+
+        Annotation outline = shape;
+        outline.filled = false;
+        const QImage unfilled = renderDocument({base, {outline}});
+        if (unfilled.pixelColor(center) != base.pixelColor(center)
+            || unfilled.pixelColor(edge) != shape.color)
+            return 5;
+    }
     if (!outputPath.isEmpty() && !result.save(outputPath, "PNG"))
         return 3;
     return 0;
@@ -193,20 +192,24 @@ int runUiSelfTest(const QString &outputPath)
     if (!storedSettings.value(QStringLiteral("fill-shapes")).toBool() || !canvas->fillShapes())
         return 33;
 
+    auto *undo = window.findChild<QToolButton *>(QStringLiteral("undoButton"));
+    auto *redo = window.findChild<QToolButton *>(QStringLiteral("redoButton"));
+    if (!undo || !redo || undo->isEnabled() || redo->isEnabled())
+        return 44;
     const QImage initial = canvas->renderedImage();
     canvas->setTool(Tool::Rectangle);
     sendMouse(canvas, QEvent::MouseButtonPress, {220, 170}, Qt::LeftButton, Qt::LeftButton);
     sendMouse(canvas, QEvent::MouseMove, {520, 360}, Qt::NoButton, Qt::LeftButton);
     sendMouse(canvas, QEvent::MouseButtonRelease, {520, 360}, Qt::LeftButton, Qt::NoButton);
     const QImage rectangleResult = canvas->renderedImage();
-    if (!canvas->canUndo() || rectangleResult == initial)
+    if (!undo->isEnabled() || redo->isEnabled() || rectangleResult == initial)
         return 11;
 
-    canvas->undo();
-    if (canvas->renderedImage() != initial || !canvas->canRedo())
+    undo->click();
+    if (canvas->renderedImage() != initial || !redo->isEnabled() || undo->isEnabled())
         return 12;
-    canvas->redo();
-    if (canvas->renderedImage() != rectangleResult)
+    redo->click();
+    if (canvas->renderedImage() != rectangleResult || !undo->isEnabled() || redo->isEnabled())
         return 13;
 
     struct ShiftCase {

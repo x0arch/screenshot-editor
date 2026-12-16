@@ -8,12 +8,12 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QEventLoop>
+#include <QFileDialog>
 #include <QFutureWatcher>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMimeData>
-#include <QPushButton>
 #include <QScreen>
 #include <QSlider>
 #include <QTimer>
@@ -79,7 +79,7 @@ EditorWindow::EditorWindow(QImage image, QString outputPath, bool saveAfterCopy)
     fillButton_ = new QToolButton;
     fillButton_->setObjectName(QStringLiteral("fillButton"));
     fillButton_->setIcon(fillIcon());
-    fillButton_->setIconSize(QSize(21, 21));
+    fillButton_->setIconSize(QSize(toolbarIconSize, toolbarIconSize));
     fillButton_->setCheckable(true);
     fillButton_->setChecked(storedFill);
     fillButton_->setProperty("toolButton", true);
@@ -102,6 +102,8 @@ EditorWindow::EditorWindow(QImage image, QString outputPath, bool saveAfterCopy)
         Tool::Text, Tool::Marker, Tool::Blur, Tool::Pixelate,
     };
     for (Tool tool : allTools) {
+        if (tool == Tool::Brush || tool == Tool::Line || tool == Tool::Text || tool == Tool::Blur)
+            center->addSpacing(8);
         auto *action = new QAction(toolIcon(tool), toolName(tool), this);
         action->setCheckable(true);
         action->setData(static_cast<int>(tool));
@@ -109,7 +111,7 @@ EditorWindow::EditorWindow(QImage image, QString outputPath, bool saveAfterCopy)
         toolGroup_->addAction(action);
         auto *button = new QToolButton;
         button->setDefaultAction(action);
-        button->setIconSize(QSize(22, 22));
+        button->setIconSize(QSize(toolbarIconSize, toolbarIconSize));
         button->setProperty("toolButton", true);
         center->addWidget(button);
         toolActions_.insert(static_cast<int>(tool), action);
@@ -122,12 +124,39 @@ EditorWindow::EditorWindow(QImage image, QString outputPath, bool saveAfterCopy)
     rightZone->setFixedWidth(300);
     auto *right = new QHBoxLayout(rightZone);
     right->setContentsMargins(0, 0, 0, 0);
-    right->setSpacing(0);
+    right->setSpacing(3);
     right->addStretch(1);
-    saveButton_ = new QPushButton(QStringLiteral("Save"));
-    saveButton_->setObjectName(QStringLiteral("primaryButton"));
-    saveButton_->setToolTip(QStringLiteral("Enter"));
-    right->addWidget(saveButton_);
+    auto addButton = [right](EditorAction action, const QString &name, const QString &tip) {
+        auto *button = new QToolButton;
+        button->setObjectName(name);
+        button->setIcon(actionIcon(action));
+        button->setIconSize(QSize(toolbarIconSize, toolbarIconSize));
+        button->setProperty("toolButton", true);
+        button->setToolTip(tip);
+        button->setAccessibleName(tip);
+        right->addWidget(button);
+        return button;
+    };
+    auto *undo = addButton(EditorAction::Undo, QStringLiteral("undoButton"), QStringLiteral("Undo (Ctrl+Z)"));
+    auto *redo = addButton(EditorAction::Redo, QStringLiteral("redoButton"), QStringLiteral("Redo (Ctrl+Shift+Z)"));
+    right->addSpacing(8);
+    auto *copy = addButton(EditorAction::Copy, QStringLiteral("copyButton"),
+                           saveAfterCopy_ ? QStringLiteral("Copy and save (Ctrl+C)")
+                                          : QStringLiteral("Copy (Ctrl+C)"));
+    auto *save = addButton(EditorAction::Save, QStringLiteral("saveButton"), QStringLiteral("Save (Enter)"));
+    right->addSpacing(8);
+    auto *closeButton = addButton(EditorAction::Close, QStringLiteral("closeButton"), QStringLiteral("Close (Esc)"));
+
+    connect(undo, &QToolButton::clicked, canvas_, &Canvas::undo);
+    connect(redo, &QToolButton::clicked, canvas_, &Canvas::redo);
+    connect(copy, &QToolButton::clicked, this, &EditorWindow::copyImage);
+    connect(save, &QToolButton::clicked, this, &EditorWindow::saveImage);
+    connect(closeButton, &QToolButton::clicked, this, &QWidget::close);
+    canvas_->historyChanged = [this, undo, redo] {
+        undo->setEnabled(canvas_->canUndo());
+        redo->setEnabled(canvas_->canRedo());
+    };
+    canvas_->historyChanged();
 
     toolbarLayout->addWidget(leftZone);
     toolbarLayout->addWidget(centerZone, 1);
@@ -164,7 +193,7 @@ EditorWindow::EditorWindow(QImage image, QString outputPath, bool saveAfterCopy)
             border-bottom-left-radius: 18px;
             border-bottom-right-radius: 18px;
         }
-        QToolButton, QPushButton {
+        QToolButton {
             background: transparent;
             color: #d7d7d7;
             border: 0;
@@ -173,7 +202,7 @@ EditorWindow::EditorWindow(QImage image, QString outputPath, bool saveAfterCopy)
             padding: 2px 9px;
         }
         QToolButton[toolButton="true"] { min-width: 32px; padding: 2px; }
-        QToolButton:hover, QPushButton:hover {
+        QToolButton:enabled:hover {
             background: rgba(255, 255, 255, 31);
             color: #ededed;
         }
@@ -181,16 +210,7 @@ EditorWindow::EditorWindow(QImage image, QString outputPath, bool saveAfterCopy)
             background: rgba(255, 255, 255, 41);
             color: #ededed;
         }
-        QPushButton#primaryButton {
-            background: rgba(255, 255, 255, 41);
-            color: #d7d7d7;
-            padding-left: 14px;
-            padding-right: 14px;
-        }
-        QPushButton#primaryButton:hover {
-            background: rgba(255, 255, 255, 51);
-            color: #ededed;
-        }
+        QToolButton:pressed { background: rgba(255, 255, 255, 51); }
         QSlider::groove:horizontal {
             height: 4px;
             border-radius: 2px;
@@ -243,7 +263,6 @@ EditorWindow::EditorWindow(QImage image, QString outputPath, bool saveAfterCopy)
         settings_.setValue(QStringLiteral("fill-shapes"), enabled);
         settings_.sync();
     });
-    connect(saveButton_, &QPushButton::clicked, this, &EditorWindow::saveImage);
 
     canvas_->statusChanged = [this](const QString &message) { showToast(message); };
     canvas_->copyRequested = [this] { copyImage(); };
@@ -398,9 +417,19 @@ void EditorWindow::exportImage(bool copy)
 {
     if (exporting_)
         return;
-    if (!copy && outputPath_.isEmpty()) {
-        showToast(QStringLiteral("No output file specified"));
-        return;
+    const bool save = !copy || saveAfterCopy_;
+    QString path = outputPath_;
+    if (save && path.isEmpty()) {
+        QFileDialog dialog(this, QStringLiteral("Save screenshot"));
+        dialog.setAcceptMode(QFileDialog::AcceptSave);
+        dialog.setDefaultSuffix(QStringLiteral("png"));
+        dialog.setNameFilter(QStringLiteral("Images (*.png *.jpg *.jpeg *.webp)"));
+        dialog.selectFile(QStringLiteral("screenshot.png"));
+        if (dialog.exec() != QDialog::Accepted)
+            return;
+        path = dialog.selectedFiles().value(0);
+        if (path.isEmpty())
+            return;
     }
     exporting_ = true;
     const QImage image = canvas_->renderedImage();
@@ -410,7 +439,7 @@ void EditorWindow::exportImage(bool copy)
     // Keep encoding and helper I/O off the GUI thread.
     const QString platform = QGuiApplication::platformName();
     auto *watcher = new QFutureWatcher<EncodedImage>(this);
-    connect(watcher, &QFutureWatcher<EncodedImage>::finished, this, [this, watcher, image, copy] {
+    connect(watcher, &QFutureWatcher<EncodedImage>::finished, this, [this, watcher, image, copy, save, path] {
         const auto result = watcher->result();
         const QByteArray &png = result.png;
         watcher->deleteLater();
@@ -424,7 +453,7 @@ void EditorWindow::exportImage(bool copy)
             }
         }
         QString error;
-        if ((!copy || saveAfterCopy_) && !savePreparedImage(outputPath_, image, png, &error)) {
+        if (save && !savePreparedImage(path, image, png, &error)) {
             restoreAfterFailedExport();
             showToast(copy ? QStringLiteral("Copied, but failed to save file") : error);
             return;

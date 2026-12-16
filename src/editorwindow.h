@@ -11,7 +11,6 @@ class ColorPopup;
 class ColorSwatchButton;
 class QActionGroup;
 class QLabel;
-class QPushButton;
 class QSlider;
 class QToolButton;
 
@@ -39,7 +38,6 @@ private:
     ColorPopup *colorPopup_ = nullptr;
     QSlider *widthSlider_ = nullptr;
     QToolButton *fillButton_ = nullptr;
-    QPushButton *saveButton_ = nullptr;
     QLabel *toast_ = nullptr;
     QString outputPath_;
     bool saveAfterCopy_ = false;

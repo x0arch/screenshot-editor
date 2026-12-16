@@ -92,20 +92,6 @@ QRectF annotationBounds(const Annotation &annotation)
     return {};
 }
 
-QColor filledShapeBorderColor(const QColor &base)
-{
-    QColor color = base;
-    color.setAlphaF(0.55);
-    return color;
-}
-
-QColor filledShapeBackgroundColor(const QColor &base)
-{
-    QColor color(base.red() / 2, base.green() / 2, base.blue() / 2);
-    color.setAlphaF(0.30);
-    return color;
-}
-
 void drawVectorAnnotation(QPainter &painter, const Annotation &annotation)
 {
     painter.save();
@@ -118,7 +104,7 @@ void drawVectorAnnotation(QPainter &painter, const Annotation &annotation)
         strokeWidth = std::max<qreal>(12.0, annotation.width * 4.2);
     } else if (annotation.filled
                && (annotation.type == Tool::Rectangle || annotation.type == Tool::Ellipse)) {
-        color = filledShapeBorderColor(annotation.color);
+        color.setAlpha(255);
     }
 
     QPen pen(color, strokeWidth, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
@@ -161,14 +147,14 @@ void drawVectorAnnotation(QPainter &painter, const Annotation &annotation)
     case Tool::Rectangle: {
         const QRectF rect = annotation.rect.normalized();
         if (annotation.filled)
-            painter.setBrush(filledShapeBackgroundColor(annotation.color));
+            painter.setBrush(color);
         const qreal radius = std::min<qreal>(12.0, std::min(rect.width(), rect.height()) / 4.0);
         painter.drawRoundedRect(rect, radius, radius);
         break;
     }
     case Tool::Ellipse:
         if (annotation.filled)
-            painter.setBrush(filledShapeBackgroundColor(annotation.color));
+            painter.setBrush(color);
         painter.drawEllipse(annotation.rect.normalized());
         break;
     case Tool::Text:

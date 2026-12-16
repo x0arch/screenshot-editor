@@ -46,8 +46,6 @@ constexpr qreal kPi = 3.14159265358979323846;
 QFont makeUiFont();
 QRectF textBounds(const QPointF &position, const QString &text, qreal width);
 QRectF annotationBounds(const Annotation &annotation);
-QColor filledShapeBorderColor(const QColor &base);
-QColor filledShapeBackgroundColor(const QColor &base);
 void drawVectorAnnotation(QPainter &painter, const Annotation &annotation);
 void applyEffect(QImage &image, const Annotation &annotation);
 QImage renderDocument(const Document &document, int skipIndex = -1);

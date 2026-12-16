@@ -41,6 +41,10 @@ screenshot-editor --input screenshot.png --output annotated.png --save-after-cop
 
 Replace `screenshot.png` with your own image. Draw an arrow and right-click to copy the PNG and save it as `annotated.png`.
 
+The right side of the toolbar has **Undo**, **Redo**, **Copy**, **Save** and **Close**. Hover over a button to see its shortcut.
+
+**Saving without `--output`** opens a file picker for clipboard and standard input. If you opened a file, Save overwrites that file. Use `--output` to keep the original.
+
 ## Startup time
 
 In a [headless Wayland benchmark](tests/startup.py), screenshot-editor sent its first frame in **about half the time of Satty 0.23.0** at both input sizes.
